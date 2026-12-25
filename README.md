@@ -31,9 +31,9 @@ SwiftPM names a package by the last part of its URL, so the `package:` name chan
 An item goes through rule.codes' [keychain](https://github.com/rule-codes/keychain) unless one of these holds. Then the original's own query goes to Apple's Security framework, as before.
 
 - fallback `attributes`: raw keys of Apple's Security framework that the caller adds to every query.
-- fallback `context`: a caller's `LAContext`. rule.codes' keychain takes one only for an item that asks for its user.
-- fallback `accessGroup`: an access group on macOS for an item that is not in iCloud.
-- fallback `accessControlFlags`: writing an item with access control on macOS, in iCloud, or with flags that no requirement of rule.codes' keychain says exactly, such as `privateKeyUsage`, or `and` beside one factor and an application password. Reading it goes through rule.codes' keychain where nothing above holds.
+- fallback `accessControlFlags`: writing an item with access control on macOS or in iCloud, or with flags that no requirement of rule.codes' keychain says exactly, such as `privateKeyUsage`. Reading it goes through rule.codes' keychain where nothing above holds.
+
+On macOS an item of the login keychain gets no access group, as with the original's queries: Security ignores it there.
 
 ## Tests
 

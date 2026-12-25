@@ -13,12 +13,24 @@ import Testing
         #expect(Keychain.Access.Requirement(exactly: [.biometryAny, .and, .devicePasscode]) == .all([.biometry(.enrolled), .passcode]))
     }
 
+    @Test func `access control flags of one factor and an application password`() {
+        #expect(
+            Keychain.Access.Requirement(exactly: [.userPresence, .applicationPassword])
+                == Keychain.Access.Requirement([.presence], applicationPassword: true)
+        )
+        #expect(
+            Keychain.Access.Requirement(exactly: [.biometryAny, .and, .applicationPassword])
+                == Keychain.Access.Requirement([.biometry(.enrolled)], combined: .all, applicationPassword: true)
+        )
+    }
+
     @Test func `access control flags that no requirement says stay the original's query`() {
         let flags: [SecAccessControlCreateFlags] = [
             [],
             .privateKeyUsage,
             [.userPresence, .or],
-            [.biometryAny, .and, .applicationPassword],
+            [.biometryAny, .or, .applicationPassword],
+            [.userPresence, .and, .applicationPassword],
             [.biometryAny, .devicePasscode],
             [.biometryAny, .devicePasscode, .or, .and],
         ]
@@ -30,5 +42,6 @@ import Testing
     @Test func `the original's query holds what rule.codes' keychain cannot`() {
         #expect(SimpleKeychain(service: "invented", attributes: ["invented": "value"]).scope == nil)
         #expect(SimpleKeychain(service: "invented").scope != nil)
+        #expect(SimpleKeychain(service: "invented", accessGroup: "invented.group").scope != nil)
     }
 }

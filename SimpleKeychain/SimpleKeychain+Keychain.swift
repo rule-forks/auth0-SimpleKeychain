@@ -3,25 +3,22 @@ import Keychain
 import Keychain_Security
 import Security
 
+#if canImport(LocalAuthentication) && !os(tvOS)
+    import Keychain_Local_Authentication
+    import LocalAuthentication
+#endif
+
 // What rule.codes' keychain says of an instance's items. Where it cannot say it, the original's own query goes to
 // Apple's Security framework.
 extension SimpleKeychain {
     /// The part of the keychain that holds the items, or nil where rule.codes' keychain cannot name it: with
-    /// additional attributes, with a caller's context, and with an access group outside iCloud on macOS.
+    /// additional attributes. On macOS Security ignores the access group of an item outside iCloud.
     var scope: Keychain.Scope? {
         guard attributes.isEmpty else {
             return nil
         }
-        #if canImport(LocalAuthentication) && !os(tvOS)
-            guard context == nil else {
-                return nil
-            }
-        #endif
         #if os(macOS)
-            if isSynchronizable {
-                return .protected(group: accessGroup, synchronized: true)
-            }
-            return accessGroup == nil ? .standard : nil
+            return isSynchronizable ? .protected(group: accessGroup, synchronized: true) : .standard
         #else
             return .protected(group: accessGroup, synchronized: isSynchronizable)
         #endif
@@ -45,15 +42,8 @@ extension SimpleKeychain {
     ///
     /// An item that is there keeps its accessibility and its access control; only its data changes.
     func write(_ bytes: [UInt8], forKey key: String, in scope: Keychain.Scope) throws -> Bool {
-        let item = self.item(key, in: scope)
-
         guard let flags = accessControlFlags else {
-            if let added = self.added, try !stored({ try item.exists() }) {
-                let new = self.item(key, in: scope, accessibility: added)
-                try stored { try new.write(bytes) }
-            } else {
-                try stored { try item.write(bytes) }
-            }
+            try write(bytes, to: item(key, in: scope, accessibility: added))
             return true
         }
 
@@ -68,11 +58,78 @@ extension SimpleKeychain {
             access: Keychain.Access(requirement, accessibility: accessibility.stored)
         )
         if try stored({ try guarded.exists() }) {
-            try stored { try item.write(bytes) }
+            try write(bytes, to: item(key, in: scope))
         } else {
-            try stored { try guarded.write(bytes) }
+            try write(bytes, to: guarded)
         }
         return true
+    }
+
+    func bytes(of item: Keychain.Item) throws -> [UInt8]? {
+        #if canImport(LocalAuthentication) && !os(tvOS)
+            if let context {
+                return try stored { try item.bytes(with: Keychain.Authentication(context: context)) }
+            }
+        #endif
+        return try stored { try item.bytes() }
+    }
+
+    func exists(_ item: Keychain.Item) throws -> Bool {
+        #if canImport(LocalAuthentication) && !os(tvOS)
+            if let context {
+                return try stored { try item.exists(with: Keychain.Authentication(context: context)) }
+            }
+        #endif
+        return try stored { try item.exists() }
+    }
+
+    func write(_ bytes: [UInt8], to item: Keychain.Item) throws {
+        #if canImport(LocalAuthentication) && !os(tvOS)
+            if let context {
+                return try stored {
+                    try item.write(bytes, existing: .kept, with: Keychain.Authentication(context: context))
+                }
+            }
+        #endif
+        try stored { try item.write(bytes, existing: .kept) }
+    }
+
+    func write(_ bytes: [UInt8], to item: Keychain.Item.Guarded) throws {
+        #if canImport(LocalAuthentication) && !os(tvOS)
+            if let context {
+                return try stored { try item.write(bytes, with: Keychain.Authentication(context: context)) }
+            }
+        #endif
+        try stored { try item.write(bytes) }
+    }
+
+    /// Removes the item and says whether there was one.
+    func delete(_ item: Keychain.Item) throws -> Bool {
+        #if canImport(LocalAuthentication) && !os(tvOS)
+            if let context {
+                return try stored { try item.remove(with: Keychain.Authentication(context: context)) }
+            }
+        #endif
+        return try stored { try item.remove() }
+    }
+
+    func delete(_ items: Keychain.Service) throws {
+        #if canImport(LocalAuthentication) && !os(tvOS)
+            if let context {
+                _ = try stored { try items.remove(with: Keychain.Authentication(context: context)) }
+                return
+            }
+        #endif
+        _ = try stored { try items.remove() }
+    }
+
+    func accounts(of items: Keychain.Service) throws -> [String] {
+        #if canImport(LocalAuthentication) && !os(tvOS)
+            if let context {
+                return try stored { try items.accounts(with: Keychain.Authentication(context: context)) }
+            }
+        #endif
+        return try stored { try items.accounts() }
     }
 
     /// Runs a call of rule.codes' keychain and throws its error as the original's.
@@ -138,7 +195,13 @@ extension Keychain.Access.Requirement {
         let password = rest.remove(.applicationPassword) != nil
         let any = rest.remove(.or) != nil
         let all = rest.remove(.and) != nil
-        guard rest.isEmpty, password || !factors.isEmpty, factors.count < 2 ? !any && !all : any != all else {
+        let joined =
+            switch (factors.count, password) {
+            case (2..., _): any != all
+            case (1, true): !any && !(all && factors == [.presence])
+            default: !any && !all
+            }
+        guard rest.isEmpty, password || !factors.isEmpty, joined else {
             return nil
         }
         self.init(factors, combined: all ? .all : .any, applicationPassword: password)

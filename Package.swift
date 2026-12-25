@@ -23,6 +23,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Keychain", package: "keychain"),
                 .product(name: "Keychain Security", package: "keychain"),
+                .product(name: "Keychain Local Authentication", package: "keychain"),
             ],
             path: "SimpleKeychain",
             exclude: ["Info.plist"]

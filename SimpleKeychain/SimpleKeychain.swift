@@ -124,7 +124,7 @@ extension SimpleKeychain {
     public func data(forKey key: String) throws -> Data {
         if unsafe retrieve == nil, let scope = self.scope {
             let item = self.item(key, in: scope)
-            guard let bytes = try stored({ try item.bytes() }) else {
+            guard let bytes = try bytes(of: item) else {
                 throw SimpleKeychainError.itemNotFound
             }
             return Data(bytes)
@@ -200,12 +200,11 @@ extension SimpleKeychain {
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
     public func deleteItem(forKey key: String) throws {
         if remove == nil, let scope = self.scope {
-            let item = self.item(key, in: scope)
             // rule.codes' remove accepts an item that is not there; the original throws for one.
-            guard try stored({ try item.exists() }) else {
+            guard try delete(self.item(key, in: scope)) else {
                 throw SimpleKeychainError.itemNotFound
             }
-            return try stored { try item.remove() }
+            return
         }
 
         let query = self.baseQuery(withKey: key)
@@ -221,8 +220,7 @@ extension SimpleKeychain {
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
     public func deleteAll() throws {
         if remove == nil, let scope = self.scope {
-            let items = Keychain.Service(name: self.service, scope: scope)
-            return try stored { try items.remove() }
+            return try delete(Keychain.Service(name: self.service, scope: scope))
         }
 
         var query = self.baseQuery()
@@ -249,8 +247,7 @@ extension SimpleKeychain {
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
     public func hasItem(forKey key: String) throws -> Bool {
         if unsafe retrieve == nil, let scope = self.scope {
-            let item = self.item(key, in: scope)
-            return try stored { try item.exists() }
+            return try exists(self.item(key, in: scope))
         }
 
         let query = self.baseQuery(withKey: key)
@@ -274,8 +271,7 @@ extension SimpleKeychain {
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
     public func keys() throws -> [String] {
         if unsafe retrieve == nil, let scope = self.scope {
-            let items = Keychain.Service(name: self.service, scope: scope)
-            return try stored { try items.accounts() }
+            return try accounts(of: Keychain.Service(name: self.service, scope: scope))
         }
 
         let query = self.getAllQuery
