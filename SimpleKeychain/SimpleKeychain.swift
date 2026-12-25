@@ -28,6 +28,8 @@ typealias RemoveFunction = (_ query: CFDictionary) -> OSStatus
     #if canImport(LocalAuthentication) && !os(tvOS)
         let context: LAContext?
 
+        // The default is part of the original's public declaration, so it stands as the original writes it.
+        // swift-format-ignore: NeverForceUnwrap
         /// Initializes a ``SimpleKeychain`` instance.
         ///
         /// - Parameter service: Name of the service under which to save items. Defaults to the bundle identifier.
@@ -40,12 +42,7 @@ typealias RemoveFunction = (_ query: CFDictionary) -> OSStatus
         /// - Parameter attributes: Additional attributes to include in every query. Defaults to an empty dictionary.
         /// - Returns: A ``SimpleKeychain`` instance.
         public init(
-            service: String = {
-                guard let identifier = Bundle.main.bundleIdentifier else {
-                    preconditionFailure("SimpleKeychain needs a service where the bundle has no identifier")
-                }
-                return identifier
-            }(),
+            service: String = Bundle.main.bundleIdentifier!,
             accessGroup: String? = nil,
             accessibility: Accessibility = .afterFirstUnlock,
             accessControlFlags: SecAccessControlCreateFlags? = nil,
@@ -62,6 +59,8 @@ typealias RemoveFunction = (_ query: CFDictionary) -> OSStatus
             self.attributes = attributes
         }
     #else
+        // The default is part of the original's public declaration, so it stands as the original writes it.
+        // swift-format-ignore: NeverForceUnwrap
         /// Initializes a ``SimpleKeychain`` instance.
         ///
         /// - Parameter service: Name of the service under which to save items. Defaults to the bundle identifier.
@@ -73,12 +72,7 @@ typealias RemoveFunction = (_ query: CFDictionary) -> OSStatus
         /// - Parameter attributes: Additional attributes to include in every query. Defaults to an empty dictionary.
         /// - Returns: A ``SimpleKeychain`` instance.
         public init(
-            service: String = {
-                guard let identifier = Bundle.main.bundleIdentifier else {
-                    preconditionFailure("SimpleKeychain needs a service where the bundle has no identifier")
-                }
-                return identifier
-            }(),
+            service: String = Bundle.main.bundleIdentifier!,
             accessGroup: String? = nil,
             accessibility: Accessibility = .afterFirstUnlock,
             accessControlFlags: SecAccessControlCreateFlags? = nil,
