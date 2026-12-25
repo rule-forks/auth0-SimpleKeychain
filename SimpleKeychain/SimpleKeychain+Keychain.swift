@@ -41,7 +41,7 @@ extension SimpleKeychain {
     /// Writes through rule.codes' keychain, and says false where it cannot keep what the original keeps.
     ///
     /// An item that is there keeps its accessibility and its access control; only its data changes.
-    func write(_ bytes: [UInt8], forKey key: String, in scope: Keychain.Scope) throws -> Bool {
+    func write(_ bytes: [UInt8], forKey key: String, in scope: Keychain.Scope) throws(SimpleKeychainError) -> Bool {
         guard let flags = accessControlFlags else {
             try write(bytes, to: item(key, in: scope, accessibility: added))
             return true
@@ -57,7 +57,7 @@ extension SimpleKeychain {
             group: accessGroup,
             access: Keychain.Access(requirement, accessibility: accessibility.stored)
         )
-        if try stored({ try guarded.exists() }) {
+        if try stored({ () throws(Keychain.Error) in try guarded.exists() }) {
             try write(bytes, to: item(key, in: scope))
         } else {
             try write(bytes, to: guarded)
@@ -65,78 +65,78 @@ extension SimpleKeychain {
         return true
     }
 
-    func bytes(of item: Keychain.Item) throws -> [UInt8]? {
+    func bytes(of item: Keychain.Item) throws(SimpleKeychainError) -> [UInt8]? {
         #if canImport(LocalAuthentication) && !os(tvOS)
             if let context {
-                return try stored { try item.bytes(with: Keychain.Authentication(context: context)) }
+                return try stored { () throws(Keychain.Error) in try item.bytes(with: Keychain.Authentication(context: context)) }
             }
         #endif
-        return try stored { try item.bytes() }
+        return try stored { () throws(Keychain.Error) in try item.bytes() }
     }
 
-    func exists(_ item: Keychain.Item) throws -> Bool {
+    func exists(_ item: Keychain.Item) throws(SimpleKeychainError) -> Bool {
         #if canImport(LocalAuthentication) && !os(tvOS)
             if let context {
-                return try stored { try item.exists(with: Keychain.Authentication(context: context)) }
+                return try stored { () throws(Keychain.Error) in try item.exists(with: Keychain.Authentication(context: context)) }
             }
         #endif
-        return try stored { try item.exists() }
+        return try stored { () throws(Keychain.Error) in try item.exists() }
     }
 
-    func write(_ bytes: [UInt8], to item: Keychain.Item) throws {
+    func write(_ bytes: [UInt8], to item: Keychain.Item) throws(SimpleKeychainError) {
         #if canImport(LocalAuthentication) && !os(tvOS)
             if let context {
-                return try stored {
+                return try stored { () throws(Keychain.Error) in
                     try item.write(bytes, existing: .kept, with: Keychain.Authentication(context: context))
                 }
             }
         #endif
-        try stored { try item.write(bytes, existing: .kept) }
+        try stored { () throws(Keychain.Error) in try item.write(bytes, existing: .kept) }
     }
 
-    func write(_ bytes: [UInt8], to item: Keychain.Item.Guarded) throws {
+    func write(_ bytes: [UInt8], to item: Keychain.Item.Guarded) throws(SimpleKeychainError) {
         #if canImport(LocalAuthentication) && !os(tvOS)
             if let context {
-                return try stored { try item.write(bytes, with: Keychain.Authentication(context: context)) }
+                return try stored { () throws(Keychain.Error) in try item.write(bytes, with: Keychain.Authentication(context: context)) }
             }
         #endif
-        try stored { try item.write(bytes) }
+        try stored { () throws(Keychain.Error) in try item.write(bytes) }
     }
 
     /// Removes the item and says whether there was one.
-    func delete(_ item: Keychain.Item) throws -> Bool {
+    func delete(_ item: Keychain.Item) throws(SimpleKeychainError) -> Bool {
         #if canImport(LocalAuthentication) && !os(tvOS)
             if let context {
-                return try stored { try item.remove(with: Keychain.Authentication(context: context)) }
+                return try stored { () throws(Keychain.Error) in try item.remove(with: Keychain.Authentication(context: context)) }
             }
         #endif
-        return try stored { try item.remove() }
+        return try stored { () throws(Keychain.Error) in try item.remove() }
     }
 
-    func delete(_ items: Keychain.Service) throws {
+    func delete(_ items: Keychain.Service) throws(SimpleKeychainError) {
         #if canImport(LocalAuthentication) && !os(tvOS)
             if let context {
-                _ = try stored { try items.remove(with: Keychain.Authentication(context: context)) }
+                _ = try stored { () throws(Keychain.Error) in try items.remove(with: Keychain.Authentication(context: context)) }
                 return
             }
         #endif
-        _ = try stored { try items.remove() }
+        _ = try stored { () throws(Keychain.Error) in try items.remove() }
     }
 
-    func accounts(of items: Keychain.Service) throws -> [String] {
+    func accounts(of items: Keychain.Service) throws(SimpleKeychainError) -> [String] {
         #if canImport(LocalAuthentication) && !os(tvOS)
             if let context {
-                return try stored { try items.accounts(with: Keychain.Authentication(context: context)) }
+                return try stored { () throws(Keychain.Error) in try items.accounts(with: Keychain.Authentication(context: context)) }
             }
         #endif
-        return try stored { try items.accounts() }
+        return try stored { () throws(Keychain.Error) in try items.accounts() }
     }
 
     /// Runs a call of rule.codes' keychain and throws its error as the original's.
-    func stored<Value>(_ body: () throws -> Value) throws -> Value {
-        do {
+    func stored<Value>(_ body: () throws(Keychain.Error) -> Value) throws(SimpleKeychainError) -> Value {
+        do throws(Keychain.Error) {
             return try body()
-        } catch let error as Keychain.Error {
+        } catch {
             throw SimpleKeychainError(code: SimpleKeychainError.Code(rawValue: error.status))
         }
     }
