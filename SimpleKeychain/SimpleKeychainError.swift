@@ -1,4 +1,5 @@
-import Foundation
+public import Foundation
+import Security
 
 /// Represents an error during a SimpleKeychain operation.
 public struct SimpleKeychainError: LocalizedError, CustomDebugStringConvertible {
@@ -44,8 +45,8 @@ public struct SimpleKeychainError: LocalizedError, CustomDebugStringConvertible 
             case .interactionNotAllowed: return errSecInteractionNotAllowed
             case .decodeFailed: return errSecDecode
             case .missingEntitlement: return errSecMissingEntitlement
-            case let .other(status): return status
-            case .unknown: return errSecSuccess // This is not a Keychain error
+            case .other(let status): return status
+            case .unknown: return errSecSuccess  // This is not a Keychain error
             }
         }
     }
@@ -58,7 +59,7 @@ public struct SimpleKeychainError: LocalizedError, CustomDebugStringConvertible 
 
     /// The `OSStatus` of the Keychain operation.
     public var status: OSStatus {
-        return self.code.rawValue
+        return self.code.status
     }
 
     /// Description of the error.
@@ -78,27 +79,38 @@ public struct SimpleKeychainError: LocalizedError, CustomDebugStringConvertible 
         switch self.code {
         case .operationNotImplemented:
             return "errSecUnimplemented: A function or operation is not implemented."
+
         case .invalidParameters:
             return "errSecParam: One or more parameters passed to the function are not valid."
+
         case .userCanceled:
             return "errSecUserCanceled: User canceled the operation."
+
         case .itemNotAvailable:
             return "errSecNotAvailable: No trust results are available."
+
         case .authFailed:
             return "errSecAuthFailed: Authorization and/or authentication failed."
+
         case .duplicateItem:
             return "errSecDuplicateItem: The item already exists."
+
         case .itemNotFound:
             return "errSecItemNotFound: The item cannot be found."
+
         case .interactionNotAllowed:
             return "errSecInteractionNotAllowed: Interaction with the Security Server is not allowed."
+
         case .decodeFailed:
             return "errSecDecode: Unable to decode the provided data."
+
         case .missingEntitlement:
             return "errSecMissingEntitlement: A required entitlement is missing."
+
         case .other:
             return "Unspecified Keychain error: \(self.status)."
-        case let .unknown(message):
+
+        case .unknown(let message):
             return "Unknown error: \(message)."
         }
     }
@@ -165,14 +177,14 @@ extension SimpleKeychainError: Equatable {
 
 // MARK: - Pattern Matching Operator
 
-public extension SimpleKeychainError {
+extension SimpleKeychainError {
     /// Matches `SimpleKeychainError` values in a switch statement.
-    static func ~= (lhs: SimpleKeychainError, rhs: SimpleKeychainError) -> Bool {
+    public static func ~= (lhs: SimpleKeychainError, rhs: SimpleKeychainError) -> Bool {
         return lhs.code == rhs.code
     }
 
     /// Matches `Error` values in a switch statement.
-    static func ~= (lhs: SimpleKeychainError, rhs: Error) -> Bool {
+    public static func ~= (lhs: SimpleKeychainError, rhs: any Swift.Error) -> Bool {
         guard let rhs = rhs as? SimpleKeychainError else { return false }
         return lhs.code == rhs.code
     }

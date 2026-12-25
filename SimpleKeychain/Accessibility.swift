@@ -1,3 +1,4 @@
+public import CoreFoundation
 import Security
 
 /// Represents the accessibility types of Keychain items. It's a mirror of `kSecAttrAccessible` values.
@@ -38,6 +39,9 @@ public enum Accessibility: RawRepresentable, @unchecked Sendable {
         default: self = .afterFirstUnlock
         }
     }
+}
+
+extension Accessibility {
 
     /// The `kSecAttrAccessible` value of a given accessibility type.
     public var rawValue: CFString {

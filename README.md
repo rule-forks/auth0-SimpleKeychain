@@ -1,180 +1,48 @@
-![SimpleKeychain](https://cdn.auth0.com/website/sdks/banners/simplekeychain-banner.png)
+# auth0-SimpleKeychain
 
-![Version](https://img.shields.io/github/v/release/auth0/SimpleKeychain?style=flat)
-![Build Status](https://img.shields.io/github/actions/workflow/status/auth0/SimpleKeychain/main.yml?style=flat)
-[![Coverage Status](https://img.shields.io/codecov/c/github/auth0/SimpleKeychain/master.svg?style=flat)](https://codecov.io/github/auth0/SimpleKeychain)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/auth0/SimpleKeychain)
-![License](https://img.shields.io/github/license/auth0/SimpleKeychain.svg?style=flat)
+Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
 
-📚 [**Documentation**](#documentation) • 🚀 [**Getting Started**](#getting-started) • 📃 [**Support Policy**](#support-policy) • 💬 [**Feedback**](#feedback)
+A fork of `auth0/SimpleKeychain`. Not affiliated with `auth0`.
 
-Migrating from 0.x? Check the [Migration Guide](V1_MIGRATION_GUIDE.md).
+The API of Auth0's [SimpleKeychain](https://github.com/auth0/SimpleKeychain) 1.4.0, over rule.codes. It is not finished: the part under [What still goes to the original's code](#what-still-goes-to-the-originals-code) lists what rule.codes' keychain cannot yet say.
 
-## Documentation
-
-- [**Examples**](EXAMPLES.md) - explains how to use more advanced features.
-- [**API Documentation**](https://auth0.github.io/SimpleKeychain/documentation/simplekeychain) - documentation auto-generated from the code comments that explains all the available features.
-  + [SimpleKeychain](https://auth0.github.io/SimpleKeychain/documentation/simplekeychain/simplekeychain)
-  + [Accessibility](https://auth0.github.io/SimpleKeychain/documentation/simplekeychain/accessibility)
-  + [SimpleKeychainError](https://auth0.github.io/SimpleKeychain/documentation/simplekeychain/simplekeychainerror)
-- [**Auth0 Documentation**](https://auth0.com/docs) - explore our docs site and learn more about Auth0.
-
-## Getting Started
-
-### Requirements
-
-- iOS 17.0+ / macOS 14.0+ / tvOS 17.0+ / watchOS 10.0+
-- Xcode 27.x
-- Swift 6.0+
-
-> [!IMPORTANT]
-> CocoaPods support has been discontinued. All new releases are available only through Swift Package Manager and Carthage.
-
-> [!IMPORTANT]
-> Check the [Support Policy](#support-policy) to learn when dropping Xcode, Swift, and platform versions will not be considered a **breaking change**.
-
-### Installation
-
-#### Swift Package Manager
-
-Open the following menu item in Xcode:
-
-**File > Add Packages...**
-
-In the **Search or Enter Package URL** search box enter this URL: 
-
-```text
-https://github.com/auth0/SimpleKeychain
-```
-
-Then, select the dependency rule and press **Add Package**.
-
-#### Carthage
-
-Add the following line to your `Cartfile`:
-
-```text
-github "auth0/SimpleKeychain" ~> 1.0
-```
-
-Then, run `carthage bootstrap --use-xcframeworks`.
-
-### Usage
-
-**Learn about more advanced features in [Examples ↗](EXAMPLES.md)**
-
-**See all the available features in the [API documentation ↗](https://auth0.github.io/SimpleKeychain/documentation/simplekeychain)**
+Code that is written against the original builds against this package when its manifest changes the lines below. The module is still `SimpleKeychain`. An item keeps the service, account, access group and accessibility that the original gives it.
 
 ```swift
-let simpleKeychain = SimpleKeychain()
+// The original
+.package(url: "https://github.com/auth0/SimpleKeychain", from: "1.4.0")
+.product(name: "SimpleKeychain", package: "SimpleKeychain")
+
+// This fork
+.package(url: "https://github.com/rule-forks/auth0-SimpleKeychain", branch: "main")
+.product(name: "SimpleKeychain", package: "auth0-SimpleKeychain")
 ```
 
-You can specify a service name under which to save items. By default the bundle identifier of your app is used.
+The manifest also declares at least version 27 for each of Apple's platforms it builds for, because this package does:
 
 ```swift
-let simpleKeychain = SimpleKeychain(service: "Auth0")
+platforms: [.macOS("27.0"), .iOS("27.0")]
 ```
 
-#### Store a string or data item
+SwiftPM names a package by the last part of its URL, so the `package:` name changes in every product the manifest takes from it. Name the branch `main`: there are no version tags until rule.codes' packages have theirs. It builds with Swift 6.4 for Apple's platforms 27, and like the original not for Linux. It is a Swift package only: the original's Xcode project, app, test hosts and generated documentation are left out.
 
-```swift
-try simpleKeychain.set(accessToken, forKey: "auth0-access-token")
-```
+## What still goes to the original's code
 
-#### Check if an item is stored
+An item goes through rule.codes' [keychain](https://github.com/rule-codes/keychain) unless one of these holds. Then the original's own query goes to Apple's Security framework, as before.
 
-```swift
-let isStored = try simpleKeychain.hasItem(forKey: "auth0-access-token")
-```
+- fallback `attributes`: raw keys of Apple's Security framework that the caller adds to every query.
+- fallback `context`: a caller's `LAContext`. rule.codes' keychain takes one only for an item that asks for its user.
+- fallback `accessGroup`: an access group on macOS for an item that is not in iCloud.
+- fallback `accessControlFlags`: writing an item with access control on macOS, in iCloud, or with flags that no requirement of rule.codes' keychain says exactly, such as `privateKeyUsage`, or `and` beside one factor and an application password. Reading it goes through rule.codes' keychain where nothing above holds.
 
-#### Retrieve a string item
+## Tests
 
-```swift
-let accessToken = try simpleKeychain.string(forKey: "auth0-access-token")
-```
+The original's tests are here unchanged. `Tests/Adapter` holds this fork's own, which touch no keychain.
 
-#### Retrieve a data item
+No test reads or writes an item that asks for a password or a fingerprint.
 
-```swift
-let accessToken = try simpleKeychain.data(forKey: "auth0-credentials")
-```
+No rule.codes package depends on this one.
 
-#### Retrieve the keys of all stored items
+## License
 
-```swift
-let keys = try simpleKeychain.keys()
-```
-
-#### Remove an item
-
-```swift
-try simpleKeychain.deleteItem(forKey: "auth0-access-token")
-```
-
-#### Remove all items
-
-```swift
-try simpleKeychain.deleteAll()
-```
-
-#### Error handling
-
-All methods will throw a `SimpleKeychainError` upon failure.
-
-```swift
-catch let error as SimpleKeychainError {
-    print(error)
-}
-```
-
-## Support Policy
-
-This Policy defines the extent of the support for Xcode, Swift, and platform (iOS, macOS, tvOS, and watchOS) versions in SimpleKeychain.
-
-### Xcode
-
-The only supported versions of Xcode are those that can be currently used to submit apps to the App Store. Once a Xcode version becomes unsupported, dropping it from SimpleKeychain **will not be considered a breaking change**, and will be done in a **minor** release.
-
-### Swift
-
-The minimum supported Swift minor version is the one released with the oldest-supported Xcode version. Once a Swift minor becomes unsupported, dropping it from SimpleKeychain **will not be considered a breaking change**, and will be done in a **minor** release.
-
-### Platforms
-
-We support only the last four major versions of any platform, including the current major version.
-
-Once a platform version becomes unsupported, dropping it from SimpleKeychain **will not be considered a breaking change**, and will be done in a **minor** release. For example, iOS 17 will cease to be supported once it is no longer among the four most recent major iOS releases, and SimpleKeychain will be able to drop it in a minor release.
-
-In the case of macOS, the yearly named releases are considered a major platform version for the purposes of this Policy, regardless of the actual version numbers.
-
-## Feedback
-
-### Contributing
-
-We appreciate feedback and contribution to this repo! Before you get started, please see the following:
-
-- [Auth0's general contribution guidelines](https://github.com/auth0/open-source-template/blob/master/GENERAL-CONTRIBUTING.md)
-- [Auth0's code of conduct guidelines](https://github.com/auth0/open-source-template/blob/master/CODE-OF-CONDUCT.md)
-- [SimpleKeychain's contribution guide](CONTRIBUTING.md)
-
-### Raise an issue
-
-To provide feedback or report a bug, please [raise an issue on our issue tracker](https://github.com/auth0/SimpleKeychain/issues).
-
-### Vulnerability reporting
-
-Please do not report security vulnerabilities on the public GitHub issue tracker. The [Responsible Disclosure Program](https://auth0.com/responsible-disclosure-policy) details the procedure for disclosing security issues.
-
----
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="https://cdn.auth0.com/website/sdks/logos/auth0_light_mode.png" width="150">
-    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.auth0.com/website/sdks/logos/auth0_dark_mode.png" width="150">
-    <img alt="Auth0 Logo" src="https://cdn.auth0.com/website/sdks/logos/auth0_light_mode.png" width="150">
-  </picture>
-</p>
-
-<p align="center">Auth0 is an easy-to-implement, adaptable authentication and authorization platform. To learn more check out <a href="https://auth0.com/why-auth0">Why Auth0?</a></p>
-
-<p align="center">This project is licensed under the MIT license. See the <a href="./LICENSE"> LICENSE</a> file for more info.</p>
+This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, the tests and the code that comes from the original are Auth0's, under the MIT licence in `LICENSE-MIT`.

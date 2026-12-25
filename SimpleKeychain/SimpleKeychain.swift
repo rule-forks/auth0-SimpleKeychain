@@ -1,7 +1,10 @@
-import Foundation
-import Security
+public import Foundation
+import Keychain
+import Keychain_Security
+public import Security
+
 #if canImport(LocalAuthentication)
-@preconcurrency import LocalAuthentication
+    public import LocalAuthentication
 #endif
 
 typealias RetrieveFunction = (_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
@@ -10,7 +13,7 @@ typealias RemoveFunction = (_ query: CFDictionary) -> OSStatus
 /// A simple Keychain wrapper for iOS, macOS, tvOS, and watchOS.
 /// Supports sharing credentials with an **access group** or through **iCloud**, and integrating
 /// **Touch ID / Face ID**.
-public struct SimpleKeychain: @unchecked Sendable {
+@safe public struct SimpleKeychain: @unchecked Sendable {
     let service: String
     let accessGroup: String?
     let accessibility: Accessibility
@@ -18,74 +21,83 @@ public struct SimpleKeychain: @unchecked Sendable {
     let isSynchronizable: Bool
     let attributes: [String: Any]
 
-    var retrieve: RetrieveFunction = SecItemCopyMatching
-    var remove: RemoveFunction = SecItemDelete
+    // Nil unless a test gives its own function: the items then go through rule.codes' keychain.
+    var retrieve: RetrieveFunction?
+    var remove: RemoveFunction?
 
     #if canImport(LocalAuthentication) && !os(tvOS)
-    let context: LAContext?
+        let context: LAContext?
 
-    /// Initializes a ``SimpleKeychain`` instance.
-    ///
-    /// - Parameter service: Name of the service under which to save items. Defaults to the bundle identifier.
-    /// - Parameter accessGroup: access group for sharing Keychain items. Defaults to `nil`.
-    /// - Parameter accessibility: ``Accessibility`` type the stored items will have. Defaults to
-    /// ``Accessibility/afterFirstUnlock``.
-    /// - Parameter accessControlFlags: Access control conditions for `kSecAttrAccessControl`.  Defaults to `nil`.
-    /// - Parameter context: `LAContext` used to access Keychain items. Defaults to `nil`.
-    /// - Parameter synchronizable: Whether the items should be synchronized through iCloud. Defaults to `false`.
-    /// - Parameter attributes: Additional attributes to include in every query. Defaults to an empty dictionary.
-    /// - Returns: A ``SimpleKeychain`` instance.
-    public init(service: String = Bundle.main.bundleIdentifier!,
-                accessGroup: String? = nil,
-                accessibility: Accessibility = .afterFirstUnlock,
-                accessControlFlags: SecAccessControlCreateFlags? = nil,
-                context: LAContext? = nil,
-                synchronizable: Bool = false,
-                attributes: [String: Any] = [:]) {
-        self.service = service
-        self.accessGroup = accessGroup
-        self.accessibility = accessibility
-        self.accessControlFlags = accessControlFlags
-        self.context = context
-        self.isSynchronizable = synchronizable
-        self.attributes = attributes
-    }
-    #else
-    /// Initializes a ``SimpleKeychain`` instance.
-    ///
-    /// - Parameter service: Name of the service under which to save items. Defaults to the bundle identifier.
-    /// - Parameter accessGroup: access group for sharing Keychain items. Defaults to `nil`.
-    /// - Parameter accessibility: ``Accessibility`` type the stored items will have. Defaults to
-    /// ``Accessibility/afterFirstUnlock``.
-    /// - Parameter accessControlFlags: Access control conditions for `kSecAttrAccessControl`.  Defaults to `nil`.
-    /// - Parameter synchronizable: Whether the items should be synchronized through iCloud. Defaults to `false`.
-    /// - Parameter attributes: Additional attributes to include in every query. Defaults to an empty dictionary.
-    /// - Returns: A ``SimpleKeychain`` instance.
-    public init(service: String = Bundle.main.bundleIdentifier!,
-                accessGroup: String? = nil,
-                accessibility: Accessibility = .afterFirstUnlock,
-                accessControlFlags: SecAccessControlCreateFlags? = nil,
-                synchronizable: Bool = false,
-                attributes: [String: Any] = [:]) {
-        self.service = service
-        self.accessGroup = accessGroup
-        self.accessibility = accessibility
-        self.accessControlFlags = accessControlFlags
-        self.isSynchronizable = synchronizable
-        self.attributes = attributes
-    }
-    #endif
-
-    private func assertSuccess(forStatus status: OSStatus) throws {
-        if status != errSecSuccess {
-            throw SimpleKeychainError(code: SimpleKeychainError.Code(rawValue: status))
+        /// Initializes a ``SimpleKeychain`` instance.
+        ///
+        /// - Parameter service: Name of the service under which to save items. Defaults to the bundle identifier.
+        /// - Parameter accessGroup: access group for sharing Keychain items. Defaults to `nil`.
+        /// - Parameter accessibility: ``Accessibility`` type the stored items will have. Defaults to
+        /// ``Accessibility/afterFirstUnlock``.
+        /// - Parameter accessControlFlags: Access control conditions for `kSecAttrAccessControl`.  Defaults to `nil`.
+        /// - Parameter context: `LAContext` used to access Keychain items. Defaults to `nil`.
+        /// - Parameter synchronizable: Whether the items should be synchronized through iCloud. Defaults to `false`.
+        /// - Parameter attributes: Additional attributes to include in every query. Defaults to an empty dictionary.
+        /// - Returns: A ``SimpleKeychain`` instance.
+        public init(
+            service: String = {
+                guard let identifier = Bundle.main.bundleIdentifier else {
+                    preconditionFailure("SimpleKeychain needs a service where the bundle has no identifier")
+                }
+                return identifier
+            }(),
+            accessGroup: String? = nil,
+            accessibility: Accessibility = .afterFirstUnlock,
+            accessControlFlags: SecAccessControlCreateFlags? = nil,
+            context: LAContext? = nil,
+            synchronizable: Bool = false,
+            attributes: [String: Any] = [:]
+        ) {
+            self.service = service
+            self.accessGroup = accessGroup
+            self.accessibility = accessibility
+            self.accessControlFlags = accessControlFlags
+            self.context = context
+            self.isSynchronizable = synchronizable
+            self.attributes = attributes
         }
-    }
+    #else
+        /// Initializes a ``SimpleKeychain`` instance.
+        ///
+        /// - Parameter service: Name of the service under which to save items. Defaults to the bundle identifier.
+        /// - Parameter accessGroup: access group for sharing Keychain items. Defaults to `nil`.
+        /// - Parameter accessibility: ``Accessibility`` type the stored items will have. Defaults to
+        /// ``Accessibility/afterFirstUnlock``.
+        /// - Parameter accessControlFlags: Access control conditions for `kSecAttrAccessControl`.  Defaults to `nil`.
+        /// - Parameter synchronizable: Whether the items should be synchronized through iCloud. Defaults to `false`.
+        /// - Parameter attributes: Additional attributes to include in every query. Defaults to an empty dictionary.
+        /// - Returns: A ``SimpleKeychain`` instance.
+        public init(
+            service: String = {
+                guard let identifier = Bundle.main.bundleIdentifier else {
+                    preconditionFailure("SimpleKeychain needs a service where the bundle has no identifier")
+                }
+                return identifier
+            }(),
+            accessGroup: String? = nil,
+            accessibility: Accessibility = .afterFirstUnlock,
+            accessControlFlags: SecAccessControlCreateFlags? = nil,
+            synchronizable: Bool = false,
+            attributes: [String: Any] = [:]
+        ) {
+            self.service = service
+            self.accessGroup = accessGroup
+            self.accessibility = accessibility
+            self.accessControlFlags = accessControlFlags
+            self.isSynchronizable = synchronizable
+            self.attributes = attributes
+        }
+    #endif
 }
 
 // MARK: - Retrieve items
 
-public extension SimpleKeychain {
+extension SimpleKeychain {
     /// Retrieves a `String` value from the Keychain.
     ///
     /// ```swift
@@ -95,7 +107,7 @@ public extension SimpleKeychain {
     /// - Parameter key: Key of the Keychain item to retrieve.
     /// - Returns: The `String` value.
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
-    func string(forKey key: String) throws -> String {
+    public func string(forKey key: String) throws -> String {
         let data = try self.data(forKey: key)
 
         guard let result = String(data: data, encoding: .utf8) else {
@@ -115,10 +127,18 @@ public extension SimpleKeychain {
     /// - Parameter key: Key of the Keychain item to retrieve.
     /// - Returns: The `Data` value.
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
-    func data(forKey key: String) throws -> Data {
+    public func data(forKey key: String) throws -> Data {
+        if unsafe retrieve == nil, let scope = self.scope {
+            let item = self.item(key, in: scope)
+            guard let bytes = try stored({ try item.bytes() }) else {
+                throw SimpleKeychainError.itemNotFound
+            }
+            return Data(bytes)
+        }
+
         let query = self.getOneQuery(byKey: key)
         var result: AnyObject?
-        try assertSuccess(forStatus: retrieve(query as CFDictionary, &result))
+        try assertSuccess(forStatus: unsafe search(query, &result))
 
         guard let data = result as? Data else {
             let message = "Unable to cast the retrieved item to a Data value"
@@ -131,7 +151,7 @@ public extension SimpleKeychain {
 
 // MARK: - Store items
 
-public extension SimpleKeychain {
+extension SimpleKeychain {
     /// Saves a `String` value with the type `kSecClassGenericPassword` in the Keychain.
     ///
     /// ```swift
@@ -141,7 +161,7 @@ public extension SimpleKeychain {
     /// - Parameter string: Value to save in the Keychain.
     /// - Parameter key: Key for the Keychain item.
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
-    func set(_ string: String, forKey key: String) throws {
+    public func set(_ string: String, forKey key: String) throws {
         return try self.set(Data(string.utf8), forKey: key)
     }
 
@@ -154,7 +174,11 @@ public extension SimpleKeychain {
     /// - Parameter data: Value to save in the Keychain.
     /// - Parameter key: Key for the Keychain item.
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
-    func set(_ data: Data, forKey key: String) throws {
+    public func set(_ data: Data, forKey key: String) throws {
+        if let scope = self.scope, try write(Array(data), forKey: key, in: scope) {
+            return
+        }
+
         let addItemQuery = self.setQuery(forKey: key, data: data)
         let addStatus = SecItemAdd(addItemQuery as CFDictionary, nil)
 
@@ -171,7 +195,7 @@ public extension SimpleKeychain {
 
 // MARK: - Delete items
 
-public extension SimpleKeychain {
+extension SimpleKeychain {
     /// Deletes an item from the Keychain.
     ///
     /// ```swift
@@ -180,9 +204,18 @@ public extension SimpleKeychain {
     ///
     /// - Parameter key: Key of the Keychain item to delete..
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
-    func deleteItem(forKey key: String) throws {
+    public func deleteItem(forKey key: String) throws {
+        if remove == nil, let scope = self.scope {
+            let item = self.item(key, in: scope)
+            // rule.codes' remove accepts an item that is not there; the original throws for one.
+            guard try stored({ try item.exists() }) else {
+                throw SimpleKeychainError.itemNotFound
+            }
+            return try stored { try item.remove() }
+        }
+
         let query = self.baseQuery(withKey: key)
-        try assertSuccess(forStatus: remove(query as CFDictionary))
+        try assertSuccess(forStatus: delete(query))
     }
 
     /// Deletes all items from the Keychain for the service and access group values.
@@ -192,12 +225,17 @@ public extension SimpleKeychain {
     /// ```
     ///
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
-    func deleteAll() throws {
+    public func deleteAll() throws {
+        if remove == nil, let scope = self.scope {
+            let items = Keychain.Service(name: self.service, scope: scope)
+            return try stored { try items.remove() }
+        }
+
         var query = self.baseQuery()
         #if os(macOS)
-        query[kSecMatchLimit as String] = kSecMatchLimitAll
+            query[kSecMatchLimit as String] = kSecMatchLimitAll
         #endif
-        let status = remove(query as CFDictionary)
+        let status = delete(query)
         guard SimpleKeychainError.Code(rawValue: status) != SimpleKeychainError.Code.itemNotFound else { return }
         try assertSuccess(forStatus: status)
     }
@@ -205,7 +243,7 @@ public extension SimpleKeychain {
 
 // MARK: - Convenience methods
 
-public extension SimpleKeychain {
+extension SimpleKeychain {
     /// Checks if an item is stored in the Keychain.
     ///
     /// ```swift
@@ -215,9 +253,14 @@ public extension SimpleKeychain {
     /// - Parameter key: Key of the Keychain item to check.
     /// - Returns: Whether the item is stored in the Keychain or not.
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
-    func hasItem(forKey key: String) throws -> Bool {
+    public func hasItem(forKey key: String) throws -> Bool {
+        if unsafe retrieve == nil, let scope = self.scope {
+            let item = self.item(key, in: scope)
+            return try stored { try item.exists() }
+        }
+
         let query = self.baseQuery(withKey: key)
-        let status = retrieve(query as CFDictionary, nil)
+        let status = unsafe search(query, nil)
 
         if status == SimpleKeychainError.itemNotFound.status {
             return false
@@ -235,11 +278,16 @@ public extension SimpleKeychain {
     ///
     /// - Returns: A `String` array containing the keys.
     /// - Throws: A ``SimpleKeychainError`` when the SimpleKeychain operation fails.
-    func keys() throws -> [String] {
+    public func keys() throws -> [String] {
+        if unsafe retrieve == nil, let scope = self.scope {
+            let items = Keychain.Service(name: self.service, scope: scope)
+            return try stored { try items.accounts() }
+        }
+
         let query = self.getAllQuery
         var keys: [String] = []
         var result: AnyObject?
-        let status = retrieve(query as CFDictionary, &result)
+        let status = unsafe search(query, &result)
         guard SimpleKeychainError.Code(rawValue: status) != SimpleKeychainError.Code.itemNotFound else { return keys }
         try assertSuccess(forStatus: status)
 
@@ -266,19 +314,19 @@ extension SimpleKeychain {
         query[kSecClass as String] = kSecClassGenericPassword
         query[kSecAttrService as String] = self.service
 
-        if let key = key {
+        if let key {
             query[kSecAttrAccount as String] = key
         }
-        if let data = data {
+        if let data {
             query[kSecValueData as String] = data
         }
         if let accessGroup = self.accessGroup {
             query[kSecAttrAccessGroup as String] = accessGroup
         }
         #if canImport(LocalAuthentication) && !os(tvOS)
-        if let context = self.context {
-            query[kSecUseAuthenticationContext as String] = context
-        }
+            if let context = self.context {
+                query[kSecUseAuthenticationContext as String] = context
+            }
         #endif
         if self.isSynchronizable {
             query[kSecAttrSynchronizable as String] = kCFBooleanTrue
@@ -305,19 +353,29 @@ extension SimpleKeychain {
         var query = self.baseQuery(withKey: key, data: data)
 
         if let flags = self.accessControlFlags,
-           let access = SecAccessControlCreateWithFlags(kCFAllocatorDefault, self.accessibility.rawValue, flags, nil) {
+            let access = SecAccessControlCreateWithFlags(kCFAllocatorDefault, self.accessibility.attribute, flags, nil)
+        {
             query[kSecAttrAccessControl as String] = access
         } else {
             #if os(macOS)
-            // See https://developer.apple.com/documentation/security/ksecattraccessible
-            if self.isSynchronizable || query[kSecUseDataProtectionKeychain as String] as? Bool == true {
-                query[kSecAttrAccessible as String] = self.accessibility.rawValue
-            }
+                // See https://developer.apple.com/documentation/security/ksecattraccessible
+                if self.isSynchronizable || query[kSecUseDataProtectionKeychain as String] as? Bool == true {
+                    query[kSecAttrAccessible as String] = self.accessibility.attribute
+                }
             #else
-            query[kSecAttrAccessible as String] = self.accessibility.rawValue
+                query[kSecAttrAccessible as String] = self.accessibility.attribute
             #endif
         }
 
         return query
+    }
+}
+
+extension SimpleKeychain {
+
+    private func assertSuccess(forStatus status: OSStatus) throws {
+        if status != errSecSuccess {
+            throw SimpleKeychainError(code: SimpleKeychainError.Code(rawValue: status))
+        }
     }
 }
