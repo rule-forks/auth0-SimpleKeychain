@@ -1,8 +1,8 @@
 # auth0-SimpleKeychain
 
-Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
+A fork of [auth0/SimpleKeychain](https://github.com/auth0/SimpleKeychain) 1.4.0: its API over rule.codes' packages. Not affiliated with auth0.
 
-A fork of `auth0/SimpleKeychain`. Not affiliated with `auth0`.
+The original is the work of auth0, under the MIT licence, and is available at the link above. Its code in this fork keeps that licence and its notice (`LICENSE-MIT`). rule.codes' own code is under the AGPL 3.0 only, so the package as a whole is under the AGPL 3.0 (`LICENSE`), or under the [commercial licence](https://rule.codes/licence), which is not on sale yet.
 
 The API of Auth0's [SimpleKeychain](https://github.com/auth0/SimpleKeychain) 1.4.0, over rule.codes. The part under [What is kept from SimpleKeychain](#what-is-kept-from-simplekeychain) says where the original's own code still runs.
 
@@ -43,6 +43,11 @@ No test reads or writes an item that asks for a password or a fingerprint.
 
 No rule.codes package depends on this one.
 
+## Notice
+
+The names, the tests and the code that comes from the original are Auth0's, under the MIT licence in `LICENSE-MIT`.
+
 ## License
 
-This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, the tests and the code that comes from the original are Auth0's, under the MIT licence in `LICENSE-MIT`.
+- rule.codes' own code: the AGPL 3.0 only (`LICENSE`), or the [commercial licence](https://rule.codes/licence), which is not on sale yet.
+- The original's code: the MIT licence (`LICENSE-MIT`).
